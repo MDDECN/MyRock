@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MyRock</title>
+  <style>
+    body {
+      background-color: black;
+      margin: 0;
+      color: white;
+      font-family: 'Segoe UI', sans-serif;
+      overflow-x: hidden;
+    }
+    
+    #particleCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: -1; 
+      display: block;
+    }
+
+    .navbar {
+      background-color: yellow;
+      padding: 15px;
+      display: none; 
+      justify-content: center;
+      gap: 15px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .navbar button {
+      padding: 10px 20px;
+      cursor: pointer;
+      font-weight: bold;
+      border-radius: 20px;
+      border: 2px solid #000;
+      background: white;
+    }
+
+    .page {
+      display: none; 
+      padding: 20px;
+      max-width: 600px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 10;
+    }
+
+    .page.active {
+      display: block;
+    }
+
+    h1 {
+      background: linear-gradient(to right, #444, #800080);
+      padding: 12px 28px;
+      border-radius: 8px;
+      color: yellow;
+      display: inline-block;
+    }
+
+    .auth-container {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 30px;
+      border-radius: 15px;
+      border: 1px solid yellow;
+      margin-top: 50px;
+      text-align: center;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #222;
+      color: white;
+      box-sizing: border-box;
+    }
+
+    .auth-btn {
+      width: 100%;
+      background: yellow;
+      color: black;
+      border: none;
+      padding: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+
+    .toggle-auth {
+      color: yellow;
+      cursor: pointer;
+      font-size: 0.9rem;
+      margin-top: 15px;
+      display: block;
+    }
+
+    .input-area {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 20px;
+      border-radius: 15px;
+      margin-bottom: 30px;
+      border: 1px solid yellow;
+    }
+
+    textarea {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: white;
+      font-size: 1.1rem;
+      outline: none;
+      resize: none;
+    }
+
+    .post-card {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 15px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      border-left: 4px solid yellow;
+    }
+
+    .post-author { color: yellow; font-size: 0.8rem; font-weight: bold; }
+    .post-text { margin: 5px 0; font-size: 1rem; }
+  </style>
+</head>
+<body>
+
+  <div id="auth-page" class="page active">
+    <center><h1>MyRock Login</h1></center>
+    <div class="auth-container">
+      <h2 id="auth-title">Sign In</h2>
+      <input type="email" id="email" placeholder="Email">
+      <input type="password" id="password" placeholder="Password">
+      <button class="auth-btn" id="auth-action-btn">Login</button>
+      <span class="toggle-auth" id="toggle-auth">Don't have an account? Sign Up</span>
+    </div>
+  </div>
+
+  <nav class="navbar" id="main-nav">
+    <button onclick="showPage('home')">Home</button>
+    <button onclick="showPage('profile')">Profile</button>
+    <button id="logout-btn">Logout</button>
+  </nav>
+
+  <div id="home" class="page">
+    <center><h1>Feed</h1></center>
+    <div class="input-area">
+      <textarea id="postInput" placeholder="What is the rock today?" rows="3"></textarea>
+      <button class="auth-btn" style="width: auto;" id="submitPost">Share</button>
+    </div>
+    <div id="feed"></div>
+  </div>
+
+  <div id="profile" class="page">
+    <center><h1>Your Profile</h1></center>
+    <p id="user-display-email" style="text-align: center; color: yellow;"></p>
+  </div>
+
+  <canvas id="particleCanvas"></canvas>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCU3l9Zq2njfVL8kuiZJWcVtlrpxYwwpPc",
+      authDomain: "monik-ee7f0.firebaseapp.com",
+      projectId: "monik-ee7f0",
+      storageBucket: "monik-ee7f0.firebasestorage.app",
+      messagingSenderId: "485445964298",
+      appId: "1:485445964298:web:404e884db2f9b9858645f3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    let isSignUp = false;
+
+    document.getElementById('toggle-auth').onclick = () => {
+      isSignUp = !isSignUp;
+      document.getElementById('auth-title').innerText = isSignUp ? "Sign Up" : "Sign In";
+      document.getElementById('auth-action-btn').innerText = isSignUp ? "Create Account" : "Login";
+      document.getElementById('toggle-auth').innerText = isSignUp ? "Already have an account? Login" : "Don't have an account? Sign Up";
+    };
+
+    document.getElementById('auth-action-btn').onclick = async () => {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      try {
+        if (isSignUp) {
+          await createUserWithEmailAndPassword(auth, email, password);
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+      } catch (error) {
+        alert(error.message);
+      }
+    };
+
+    document.getElementById('logout-btn').onclick = () => signOut(auth);
+
+    onAuthStateChanged(auth, (user) => {
+      const authPage = document.getElementById('auth-page');
+      const homePage = document.getElementById('home');
+      const nav = document.getElementById('main-nav');
+
+      if (user) {
+        authPage.classList.remove('active');
+        homePage.classList.add('active');
+        nav.style.display = 'flex';
+        document.getElementById('user-display-email').innerText = `Logged in as: ${user.email}`;
+        loadFeed();
+      } else {
+        authPage.classList.add('active');
+        homePage.classList.remove('active');
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        authPage.classList.add('active');
+        nav.style.display = 'none';
+      }
+    });
+
+    const submitPost = document.getElementById('submitPost');
+    submitPost.onclick = async () => {
+      const input = document.getElementById('postInput');
+      if (input.value.trim() !== "" && auth.currentUser) {
+        await addDoc(collection(db, "posts"), {
+          text: input.value,
+          uid: auth.currentUser.uid,
+          email: auth.currentUser.email,
+          createdAt: serverTimestamp()
+        });
+        input.value = "";
+      }
+    };
+
+    function loadFeed() {
+      const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
+      onSnapshot(q, (snapshot) => {
+        const feed = document.getElementById('feed');
+        feed.innerHTML = "";
+        snapshot.forEach((doc) => {
+          const post = doc.data();
+          const div = document.createElement('div');
+          div.className = 'post-card';
+          div.innerHTML = `
+            <span class="post-author">${post.email}</span>
+            <p class="post-text">${post.text}</p>
+          `;
+          feed.appendChild(div);
+        });
+      });
+    }
+
+    window.showPage = (id) => {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    };
+
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    const particlesArray = [];
+    class Particle {
+      constructor() {
+        this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 15 + 10;
+        this.speedX = Math.random() * 1 - 0.5; this.speedY = Math.random() * 1 - 0.5;
+      }
+      draw() { ctx.font = `${this.size}px serif`; ctx.fillText("✨", this.x, this.y); }
+      update() { 
+        this.x += this.speedX; this.y += this.speedY; 
+        if (this.x > canvas.width || this.x < 0) this.speedX *= -1;
+        if (this.y > canvas.height || this.y < 0) this.speedY *= -1;
+      }
+    }
+    for (let i = 0; i < 30; i++) particlesArray.push(new Particle());
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particlesArray.forEach(p => { p.update(); p.draw(); });
+      requestAnimationFrame(animate);
+    }
+    animate();
+  </script>
+</body>
+</html>
